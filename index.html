@@ -1,0 +1,164 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NutriLoop</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: header, three step tabs, one centred column */
+:root{--bg:#fff;--card:#eaf3ec;--fg:#1f2a24;--mute:#53675a;--brand:#163d2b;--on:#fff;--acc:#2f7d4f;--warn:#9a4524;--line:#c9dcce}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1913;--card:#192a20;--fg:#e6f1e9;--mute:#a3b9ab;--brand:#97bc62;--on:#10200f;--acc:#7fcf9c;--warn:#f0a07c;--line:#31483a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1913;--card:#192a20;--fg:#e6f1e9;--mute:#a3b9ab;--brand:#97bc62;--on:#10200f;--acc:#7fcf9c;--warn:#f0a07c;--line:#31483a;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:720px;margin:auto;padding-block:20px 40px}
+h1{font:700 30px Georgia,serif;margin:0;color:var(--brand)}h2{font-size:19px;margin:24px 0 8px}p{margin:6px 0}.m{color:var(--mute)}
+nav,.row{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:9px 14px;cursor:pointer}
+button[aria-pressed=true],button.p{background:var(--brand);color:var(--on);border-color:var(--brand)}
+button:focus-visible{outline:3px solid var(--acc)}button:disabled{opacity:.5;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.grid button{text-align:left}.card{background:var(--card);border-radius:10px;padding:14px;margin-block:10px}
+.oled{background:#050a08;color:#8ff5ff;border-radius:10px;padding:18px;font-family:monospace;text-align:center}.oled b{font-size:44px;display:block}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.bar{height:12px;background:var(--acc);border-radius:6px;min-width:3px}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.warn{color:var(--warn)}
+select,input{font:inherit}#foodTable td,#foodTable th{font-size:14px}
+</style>
+<main>
+<h1>NutriLoop</h1>
+<p class="m">Smart campus nutrition and food-waste prototype. Readings are anonymous.</p>
+<nav id="nav"></nav>
+<section id="menu">
+ <h2>Choose a meal</h2><p class="m">Prices are transcribed from the supplied menu-board photo. Calories are approximate estimates per typical serving; actual portions and recipes vary.</p>
+ <div class="grid" id="meals"></div><div class="card" id="info" aria-live="polite">Select a meal to see its price, estimated calories and food groups.</div>
+</section>
+
+<section id="nutrition" hidden>
+  <h2>Food calorie estimator</h2>
+  <p class="m">Choose a food, preparation style and measured serving weight. Values are approximate estimates per 100 g; recipes and canteen portions vary.</p>
+  <div class="card">
+    <label for="foodSearch"><strong>Search food</strong></label>
+    <input id="foodSearch" type="search" placeholder="Search dosa, rice bath, noodles..." style="display:block;width:100%;box-sizing:border-box;padding:10px;margin:6px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)">
+    <p class="m">Add a separate row for every food serving. Each row has its own food and measured weight.</p><div id="foodEntries"></div><button type="button" id="addFoodRow">+ Add another food and weight</button>
+    <label for="prepSelect"><strong>Preparation style</strong></label>
+    <select id="prepSelect" style="display:block;width:100%;box-sizing:border-box;padding:10px;margin:6px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)">
+      <option value="low">Lower-oil / minimal added oil</option>
+      <option value="regular">Regular / oil-added preparation</option>
+    </select>
+    
+    <div class="row">
+      <button class="p" id="calcFood">Calculate selected foods</button>
+      <button id="addFoodLog">Add selected foods to daily log</button>
+    </div>
+  </div>
+  <div class="oled" aria-live="polite">
+    <span id="foodResultName">Selected food</span>
+    <b id="foodResultKcal">— kcal</b>
+    <span id="foodResultDetail">Choose a food and calculate</span>
+  </div>
+  <div class="card" id="foodFacts" aria-live="polite">Select one or more foods to estimate calories.</div><section class="card" aria-labelledby="dailyLogHeading"><h2 id="dailyLogHeading" style="margin-top:0">Daily calorie log</h2><label for="logDate"><strong>View date</strong></label><input id="logDate" type="date" style="display:block;padding:8px;margin:6px 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)"><p id="dayTotal" aria-live="polite">0 kcal recorded</p><div class="wrap"><table id="logTable"><thead><tr><th>Time</th><th>Food</th><th>Serving</th><th>Calories</th><th></th></tr></thead><tbody></tbody></table></div><p id="emptyLog" class="m">No foods recorded for this date yet.</p></section>
+  <h2>Food database · calories per 100 g</h2>
+  <p class="m">Browse the approximate reference values used by this prototype.</p>
+  <div class="wrap"><table id="foodTable"><thead><tr><th>Food</th><th>Lower-oil</th><th>Regular</th></tr></thead><tbody></tbody></table></div>
+</section>
+<section id="station" hidden><h2>1. Leftover category</h2><div class="row" id="cats"></div><h2>2. Weigh the sample</h2><div class="oled" aria-live="polite"><span id="ocat"></span><b id="ow"></b><span id="osrc"></span></div><div id="simbox"><label for="sim">Simulated weight (drag to place a sample)</label><input id="sim" type="range" min="0" max="500" step="1" value="0"></div><div class="row"><button class="p" id="rec">Record reading</button><button id="usb">Connect ESP32 by USB</button></div><p id="msg" aria-live="polite"></p></section><section id="dash" hidden><div id="out"></div><div class="row"><button id="demo">Add sample readings</button><button id="nodemo">Remove sample readings</button><button id="clear">Clear all</button></div></section>
+</main>
+<script>
+const MEALS=[
+ {n:'Idli vada',p:40,cat:'Breakfast',g:['Idli and vada'],a:'Sambar'},
+ {n:'Idli sambar',p:15,cat:'Breakfast',g:['Idli','Sambar'],a:'Add extra sambar'},
+ {n:'Vada sambar',p:30,cat:'Breakfast',g:['Vada','Sambar'],a:'Add extra sambar'},
+ {n:'Rice bath',p:50,cat:'Breakfast',g:['Rice','Vegetables and spices'],a:'Pair with curd'},
+ {n:'Chow chow bath',p:60,cat:'Breakfast',g:['Khara bath','Kesari bath'],a:'Choose a smaller sweet portion if preferred'},
+ {n:'Khara bath',p:30,cat:'Breakfast',g:['Semolina','Vegetables'],a:'Add a protein side'},
+ {n:'Kesari bath',p:30,cat:'Breakfast',g:['Semolina sweet'],a:'Enjoy as a sweet side'},
+ {n:'Poori',p:60,cat:'Breakfast',g:['Wheat bread','Usually served with curry'],a:'Try chapati for a less-oily option'},
+ {n:'Plain idli',p:45,cat:'Breakfast',g:['Steamed rice and lentil cakes'],a:'Sambar'},
+ {n:'Dahi vada',p:40,cat:'Breakfast',g:['Vada','Curd'],a:'Curd provides dairy'},
+ {n:'Chapathi',p:40,cat:'Breakfast',g:['Wheat flatbread'],a:'Channa or dal'},
+ {n:'Parota',p:55,cat:'Breakfast',g:['Layered flatbread'],a:'Pair with channa'},
+ {n:'Masala dosa',p:65,cat:'Dosa',g:['Dosa','Potato masala'],a:'Sambar'},
+ {n:'Set dosa',p:65,cat:'Dosa',g:['Soft fermented rice and lentil dosa'],a:'Sambar'},
+ {n:'Plain dosa',p:55,cat:'Dosa',g:['Fermented rice and lentil dosa'],a:'Sambar'},
+ {n:'Butter masala dosa',p:75,cat:'Dosa',g:['Dosa','Potato masala','Butter'],a:'Ask for less added butter'},
+ {n:'Butter plain dosa',p:70,cat:'Dosa',g:['Dosa','Butter'],a:'Sambar'},
+ {n:'Paper masala dosa',p:75,cat:'Dosa',g:['Crisp dosa','Potato masala'],a:'Sambar'},
+ {n:'Paper plain dosa',p:70,cat:'Dosa',g:['Crisp dosa'],a:'Sambar'},
+ {n:'Rice sambar',p:50,cat:'Lunch',g:['Rice','Sambar'],a:'Add vegetables'},
+ {n:'Curd rice',p:45,cat:'Lunch',g:['Rice','Curd'],a:'Add vegetables or fruit'},
+ {n:'Chapathi channa',p:50,cat:'Lunch',g:['Chapathi','Chickpeas'],a:'Grains and plant protein'},
+ {n:'Parota channa',p:65,cat:'Lunch',g:['Parota','Chickpeas'],a:'Pair with vegetables'},
+ {n:'Chapathi',p:40,cat:'Lunch',g:['Wheat flatbread'],a:'Channa or dal'},
+ {n:'Parota',p:55,cat:'Lunch',g:['Layered flatbread'],a:'Pair with channa'},
+ {n:'Masala puri',p:40,cat:'Chaat',g:['Peas','Puri','Chutneys'],a:'Add onion and tomato'},
+ {n:'Pani puri',p:40,cat:'Chaat',g:['Puri','Potato or peas','Pani'],a:'Enjoy freshly prepared'},
+ {n:'Bhel puri',p:40,cat:'Chaat',g:['Puffed rice','Vegetables','Chutneys'],a:'Add extra vegetables'},
+ {n:'Sev puri',p:40,cat:'Chaat',g:['Puri','Potato','Sev'],a:'Add extra vegetables'},
+ {n:'Dahi puri',p:50,cat:'Chaat',g:['Puri','Curd','Chutneys'],a:'Curd adds dairy'},
+ {n:'Samosa masala',p:50,cat:'Chaat',g:['Samosa','Channa masala'],a:'Add a fresh salad'},
+ {n:'Dahi samosa',p:50,cat:'Chaat',g:['Samosa','Curd','Chutneys'],a:'Curd adds dairy'},
+ {n:'Bajji',p:25,cat:'Snacks',g:['Vegetable fritter'],a:'Choose a less-oily option when available'},
+ {n:'Pakoda',p:25,cat:'Snacks',g:['Gram flour','Vegetables'],a:'Choose a less-oily preparation'},
+ {n:'Aloo samosa',p:15,cat:'Snacks',g:['Potato filling','Pastry'],a:'Pair with fruit or curd'},
+ {n:'Onion samosa',p:15,cat:'Snacks',g:['Onion filling','Pastry'],a:'Pair with fruit or curd'},
+ {n:'Vada pav',p:25,cat:'Snacks',g:['Vada','Pav'],a:'Add vegetables if available'},
+ {n:'Jamoon',p:20,cat:'Sweets',g:['Sweet'],a:'Enjoy as an occasional sweet'},
+ {n:'Kesari bath',p:30,cat:'Sweets',g:['Semolina sweet'],a:'Enjoy as an occasional sweet'},
+ {n:'Tea',p:14,cat:'Beverages',g:['Tea'],a:'Choose less sugar if preferred'},
+ {n:'Coffee',p:14,cat:'Beverages',g:['Coffee'],a:'Choose less sugar if preferred'},
+ {n:'Badam milk',p:17,cat:'Beverages',g:['Milk','Almond flavour'],a:'Milk provides calcium'},
+ {n:'Lemon tea',p:14,cat:'Beverages',g:['Tea','Lemon'],a:'Choose less sugar if preferred'},
+ {n:'Shunti kashaya',p:15,cat:'Beverages',g:['Ginger herbal drink'],a:'A warm beverage'}
+];
+const LOG_KEY='nutriloop-calorie-log-v1',$=id=>document.getElementById(id),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};let calorieLog=[];try{const v=JSON.parse(localStorage.getItem(LOG_KEY));if(Array.isArray(v))calorieLog=v.filter(x=>x&&typeof x.name==='string'&&Number.isFinite(x.kcal)&&typeof x.date==='string')}catch(e){}const saveLog=()=>{try{localStorage.setItem(LOG_KEY,JSON.stringify(calorieLog))}catch(e){}};const CATS=['Rice and grains','Roti and bread','Dal and protein','Vegetables','Other'],KEY='nutriloop-v1';let data=[];try{const old=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(old))data=old.filter(r=>CATS[r.c]&&r.g>0)}catch(e){}const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};let cat=0,grams=0,live=false,armed=false;const VIEWS={menu:'Meals',nutrition:'Food calories',station:'Weighing station',dash:'Dashboard'};function show(v){if(!VIEWS[v])v='menu';for(const k in VIEWS){$(k).hidden=k!==v;$('t-'+k).setAttribute('aria-pressed',k===v)}if(v==='dash')dash()}for(const k in VIEWS){const q=el('button',VIEWS[k]);q.id='t-'+k;q.onclick=()=>{history.replaceState(null,'','#'+k);show(k)};$('nav').append(q)}
+CATS.forEach((name,i)=>{const b=el('button',name);b.onclick=()=>setCat(i);$('cats').append(b)});function setCat(i){cat=i;[...$('cats').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));oled()}function oled(){$('ocat').textContent=CATS[cat];$('ow').textContent=grams+' g';$('osrc').textContent=live?'Live from ESP32':'Simulation'}function record(c,g){const m=$('msg');if(!(g>=3&&g<=5000)){m.textContent='Place at least 3 g (up to 5000 g) on the platform, then record.';m.className='warn';return}data.push({c,g,t:Date.now(),s:live?'esp':'sim'});save();m.className='';m.textContent='Recorded '+g+' g of '+CATS[c]+'.'}$('sim').oninput=e=>{if(!live){grams=+e.target.value;oled()}};$('rec').onclick=()=>record(cat,grams);function line(s){const [k,a,b]=s.trim().split(',');const c=+a,g=Math.round(+b);if((k==='W'||k==='REC')&&CATS[c]&&Number.isFinite(g)){grams=Math.max(0,g);setCat(c);if(k==='REC')record(c,g)}}$('usb').onclick=async()=>{const m=$('msg');let port;try{if(!navigator.serial)throw 0;port=await navigator.serial.requestPort();await port.open({baudRate:115200})}catch(e){m.className='warn';m.textContent='USB connection unavailable here. Open the HTML file in desktop Chrome or Edge, close the Arduino Serial Monitor, and try again.';return}live=true;$('usb').disabled=$('rec').disabled=true;$('simbox').hidden=true;m.className='';m.textContent='Connected. Use the buttons on the station to choose a category and record.';oled();try{const rd=port.readable.pipeThrough(new TextDecoderStream()).getReader();let buf='';for(;;){const {value,done}=await rd.read();if(done)break;buf+=value;const l=buf.split('\n');buf=l.pop();l.forEach(line)}}catch(e){}live=false;grams=0;$('usb').disabled=$('rec').disabled=false;$('simbox').hidden=false;$('sim').value=0;m.className='warn';m.textContent='ESP32 disconnected. Back to simulation.';oled()};function dash(){const o=$('out');o.replaceChildren();const n=data.length,tot=data.reduce((s,r)=>s+r.g,0),sample=data.filter(r=>r.s==='demo').length;o.append(el('h2','Leftovers by category'));if(!n){o.append(el('p','No readings yet. Record one at the weighing station, or add sample readings.','card'));return}o.append(el('p',n+' readings · '+tot+' g in total'));if(sample)o.append(el('p','Includes '+sample+' made-up sample readings, for demonstration only.','warn'));const rows=CATS.map((c,i)=>{const r=data.filter(x=>x.c===i),w=r.reduce((s,x)=>s+x.g,0);return{c,n:r.length,w,avg:r.length?Math.round(w/r.length):0}}).filter(r=>r.n).sort((a,b)=>b.w-a.w);const t=el('table'),h=t.insertRow();['Category','Readings','Total (g)','Average (g)'].forEach(x=>h.append(el('th',x)));rows.forEach(r=>{const tr=t.insertRow();[r.c,r.n,r.w,r.avg].forEach(x=>tr.insertCell().textContent=x);const bar=el('div',null,'bar');bar.style.width=(100*r.w/rows[0].w)+'%';tr.cells[0].append(bar)});const w=el('div',null,'wrap');w.append(t);o.append(w,el('h2','What the canteen could review'));const top=rows.find(r=>r.n>=5);o.append(el('p',top?top.c+' has the highest total among categories with at least 5 readings. The canteen could review its portion size, preparation and serving options, and ask for feedback.':'Collect at least 5 readings in a category before suggesting a review.','card'),el('p','Weight alone cannot show why food was left or whether a meal was nutritious. Totals also depend on how often each category was weighed.','m'))}$('demo').onclick=()=>{data=data.filter(r=>r.s!=='demo');[[0,[80,120,65,95,110,70]],[1,[30,45,25,40,35]],[2,[50,40,60]],[3,[70,85,55,90,60]]].forEach(([c,l])=>l.forEach(g=>data.push({c,g,t:Date.now(),s:'demo'})));save();dash()};$('nodemo').onclick=()=>{data=data.filter(r=>r.s!=='demo');save();dash()};$('clear').onclick=()=>{const b=$('clear');if(!armed){armed=true;b.textContent='Tap again to clear all';setTimeout(()=>{armed=false;b.textContent='Clear all'},3000);return}armed=false;b.textContent='Clear all';data=[];save();dash()};const MENU_KCAL={'Idli vada':300,'Idli sambar':180,'Vada sambar':300,'Rice bath':350,'Chow chow bath':500,'Khara bath':280,'Kesari bath':300,'Poori':400,'Plain idli':150,'Dahi vada':250,'Chapathi':120,'Parota':350,'Masala dosa':350,'Set dosa':300,'Plain dosa':250,'Butter masala dosa':430,'Butter plain dosa':350,'Paper masala dosa':400,'Paper plain dosa':300,'Rice sambar':400,'Curd rice':350,'Chapathi channa':400,'Parota channa':550,'Masala puri':300,'Pani puri':250,'Bhel puri':250,'Sev puri':300,'Dahi puri':350,'Samosa masala':450,'Dahi samosa':400,'Bajji':180,'Pakoda':220,'Aloo samosa':250,'Onion samosa':220,'Vada pav':350,'Jamoon':150,'Tea':80,'Coffee':90,'Badam milk':180,'Lemon tea':60,'Shunti kashaya':30};let mc='';MEALS.forEach(m=>{if(m.cat!==mc){mc=m.cat;$('meals').append(el('h3',mc))}const kcal=MENU_KCAL[m.n]||250,btn=el('button',m.n+' · ₹'+m.p+' · ~'+kcal+' kcal');btn.setAttribute('aria-pressed',false);btn.onclick=()=>{[...$('meals').querySelectorAll('button')].forEach(x=>x.setAttribute('aria-pressed',x===btn));const i=$('info');i.replaceChildren(el('strong',m.n+' · ₹'+m.p+' · ~'+kcal+' kcal per serving'));const ul=el('ul');m.g.forEach(g=>ul.append(el('li',g)));const add=el('button','Add this serving to today’s calorie log');add.className='p';add.onclick=()=>addLogEntry({name:m.n+' (canteen serving)',grams:null,kcal,date:$('logDate').value||today(),time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});i.append(ul,el('p','Suggestion: '+m.a),add,el('p','Calories are approximate per typical serving and can vary with portion size and recipe.','m'))};$('meals').append(btn)});
+function today(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}function addLogEntry(x){calorieLog.push({id:Date.now()+Math.random(),...x});saveLog();renderLog()}function renderLog(){const date=$('logDate').value||today(),rows=calorieLog.filter(x=>x.date===date).sort((a,b)=>a.id-b.id),body=$('logTable').querySelector('tbody');body.replaceChildren();let total=0;rows.forEach(x=>{total+=x.kcal;const tr=body.insertRow();[x.time||'—',x.name,x.grams?x.grams+' g':'1 serving',x.kcal+' kcal'].forEach(v=>tr.insertCell().textContent=v);const td=tr.insertCell(),rm=el('button','Remove');rm.onclick=()=>{calorieLog=calorieLog.filter(y=>y.id!==x.id);saveLog();renderLog()};td.append(rm)});$('dayTotal').textContent=total+' kcal recorded for '+date;$('emptyLog').hidden=rows.length>0}
+// Approximate Indian canteen food nutrition database (kcal per 100 g).
+// Values are estimates, not laboratory measurements; actual recipes vary.
+const FOODS=[
+ {n:'Plain dosa',low:145,regular:180,group:'Dosa'},
+ {n:'Masala dosa',low:170,regular:220,group:'Dosa'},
+ {n:'Set dosa',low:160,regular:205,group:'Dosa'},
+ {n:'Rava dosa',low:180,regular:230,group:'Dosa'},
+ {n:'Neer dosa',low:105,regular:125,group:'Dosa'},
+ {n:'Onion dosa',low:155,regular:195,group:'Dosa'},
+ {n:'Podi dosa',low:175,regular:220,group:'Dosa'},
+ {n:'Mysore masala dosa',low:190,regular:245,group:'Dosa'},
+ {n:'Idli',low:125,regular:130,group:'Breakfast'},
+ {n:'Thatte idli',low:135,regular:145,group:'Breakfast'},
+ {n:'Medu vada',low:230,regular:290,group:'Breakfast'},
+ {n:'Poori',low:250,regular:310,group:'Breakfast'},
+ {n:'Upma',low:125,regular:165,group:'Breakfast'},
+ {n:'Pongal',low:135,regular:175,group:'Breakfast'},
+ {n:'Rice bath',low:145,regular:185,group:'Rice dishes'},
+ {n:'Tomato bath',low:135,regular:175,group:'Rice dishes'},
+ {n:'Bisi bele bath',low:125,regular:165,group:'Rice dishes'},
+ {n:'Vegetable pulao',low:135,regular:175,group:'Rice dishes'},
+ {n:'Lemon rice',low:145,regular:185,group:'Rice dishes'},
+ {n:'Curd rice',low:105,regular:125,group:'Rice dishes'},
+ {n:'Vegetable rice',low:135,regular:180,group:'Rice dishes'},
+ {n:'Dal khichdi',low:110,regular:140,group:'Rice dishes'},
+ {n:'Chapati',low:250,regular:290,group:'Roti and bread'},
+ {n:'Chapati with channa',low:165,regular:205,group:'Roti and bread'},
+ {n:'Plain parota',low:290,regular:350,group:'Roti and bread'},
+ {n:'Aloo parota',low:220,regular:275,group:'Roti and bread'},
+ {n:'Gobi parota',low:205,regular:255,group:'Roti and bread'},
+ {n:'Channa masala',low:135,regular:170,group:'Sides'},
+ {n:'Gobi Manchurian',low:145,regular:220,group:'Indo-Chinese'},
+ {n:'Gobi 65',low:190,regular:270,group:'Indo-Chinese'},
+ {n:'Vegetable fried rice',low:145,regular:195,group:'Indo-Chinese'},
+ {n:'Schezwan fried rice',low:160,regular:215,group:'Indo-Chinese'},
+ {n:'Veg noodles',low:135,regular:185,group:'Indo-Chinese'},
+ {n:'Schezwan noodles',low:150,regular:205,group:'Indo-Chinese'},
+ {n:'Hakka noodles',low:140,regular:190,group:'Indo-Chinese'},
+ {n:'Veg sandwich',low:180,regular:230,group:'Snacks'},
+ {n:'Samosa',low:230,regular:300,group:'Snacks'},
+ {n:'Chana chaat',low:115,regular:135,group:'Snacks'}
+];
+const foodSearch=$('foodSearch');function addFoodRow(food='',weight=100){const row=el('div',null,'card food-entry'),label=el('label','Food item'),sel=document.createElement('select');sel.className='food-row-select';sel.setAttribute('aria-label','Food item');sel.style.cssText='display:block;width:100%;padding:10px;margin:6px 0;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)';const wl=el('label','Measured serving weight (grams)'),inp=document.createElement('input');inp.type='number';inp.min='1';inp.max='3000';inp.value=weight;inp.className='food-row-weight';inp.setAttribute('aria-label','Measured serving weight in grams');inp.style.cssText=sel.style.cssText;label.append(sel);wl.append(inp);const rm=el('button','Remove this serving');rm.type='button';rm.onclick=()=>{row.remove();calculateFood()};row.append(label,wl,rm);$('foodEntries').append(row);if(food)sel.dataset.food=food;populateFoods(foodSearch.value);sel.addEventListener('change',calculateFood);inp.addEventListener('input',calculateFood);return row}
+function populateFoods(filter=''){document.querySelectorAll('.food-row-select').forEach(sel=>{const selected=sel.value||sel.dataset.food||'',matches=FOODS.filter(f=>f.n.toLowerCase().includes(filter.toLowerCase())||f.group.toLowerCase().includes(filter.toLowerCase()));if(selected&&!matches.some(f=>f.n===selected)){const keep=FOODS.find(f=>f.n===selected);if(keep)matches.unshift(keep)}sel.replaceChildren();matches.forEach(f=>{const o=el('option',f.n);o.value=f.n;sel.append(o)});if(selected)sel.value=selected});renderFoodTable()}
+function selectedFoods(){return [...document.querySelectorAll('.food-entry')].map(row=>({f:FOODS.find(f=>f.n===row.querySelector('.food-row-select').value),g:Number(row.querySelector('.food-row-weight').value)}))}
+function renderFoodTable(){const body=$('foodTable').querySelector('tbody');body.replaceChildren();FOODS.filter(f=>f.n.toLowerCase().includes(foodSearch.value.toLowerCase())||f.group.toLowerCase().includes(foodSearch.value.toLowerCase())).forEach(f=>{const tr=body.insertRow();[f.n,f.low+' kcal',f.regular+' kcal'].forEach(v=>tr.insertCell().textContent=v)})}
+function calculateFood(){const rows=selectedFoods(),style=$('prepSelect').value;if(!rows.length||rows.some(x=>!x.f)){$('foodResultName').textContent='Choose a food for each serving';$('foodResultKcal').textContent='— kcal';$('foodResultDetail').textContent='Select a food item in every row';return []}if(rows.some(x=>!Number.isFinite(x.g)||x.g<=0||x.g>3000)){$('foodResultKcal').textContent='Check weights';$('foodResultDetail').textContent='Enter a weight from 1 to 3000 g for each food.';return []}const items=rows.map(x=>({...x,kcal:Math.round((style==='low'?x.f.low:x.f.regular)*x.g/100)})),total=items.reduce((n,x)=>n+x.kcal,0);$('foodResultName').textContent=items.length+' food serving'+(items.length===1?'':'s')+' · '+(style==='low'?'Lower-oil':'Regular/oil-added');$('foodResultKcal').textContent=total+' kcal total';$('foodResultDetail').textContent=items.map(x=>x.f.n+' ('+x.g+' g): '+x.kcal+' kcal').join(' · ');$('foodFacts').replaceChildren(...items.map(x=>el('p',x.f.n+': approximately '+x.kcal+' kcal for '+x.g+' g ('+(style==='low'?x.f.low:x.f.regular)+' kcal per 100 g)')));$('foodFacts').append(el('p','Estimates vary with ingredients and serving sizes.','m'));return items}
+$('addFoodRow').onclick=()=>{addFoodRow();calculateFood()};foodSearch.addEventListener('input',()=>populateFoods(foodSearch.value));$('prepSelect').addEventListener('change',calculateFood);$('calcFood').onclick=calculateFood;$('addFoodLog').onclick=()=>{const items=calculateFood();if(!items.length)return;const date=$('logDate').value||today(),time=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});items.forEach(x=>addLogEntry({name:x.f.n,grams:x.g,kcal:x.kcal,date,time}))};$('logDate').value=today();$('logDate').addEventListener('change',renderLog);
+
+addFoodRow('Plain dosa',100);populateFoods();calculateFood();renderLog();setCat(0);show(location.hash.slice(1));
+</script>
+
