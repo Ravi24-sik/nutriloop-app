@@ -20,6 +20,24 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
 .warn{color:var(--warn)}
 select,input{font:inherit}#foodTable td,#foodTable th{font-size:14px}
+.model-input{display:block;width:100%;box-sizing:border-box;padding:9px;margin:6px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+.model-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.model-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.model-card h3{margin:0 0 8px}
+.wiremap{display:grid;gap:8px;max-width:600px}
+.wirehead,.wireline{display:grid;grid-template-columns:minmax(110px,1fr) minmax(40px,.7fr) minmax(110px,1fr);align-items:center;gap:8px}
+.wirehead{font-weight:700;color:var(--brand);padding-bottom:4px}
+.wirepin{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font-size:13px}
+.wirebar{height:4px;border-radius:6px;background:var(--acc)}
+.wirebar.power{background:#e34b4b}.wirebar.ground{background:#263238}.wirebar.data{background:#30a45c}.wirebar.clock{background:#e0b32c}
+.model-display{margin:10px 0}
+.model-display b{font-size:48px}
+.model-pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px}
+.model-presets{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.model-presets button{padding:6px 10px}
+.model-serial{background:#07110b;color:#c2f6c8;border-radius:10px;padding:12px;max-height:230px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 ui-monospace,Consolas,monospace}
+.model-steps{padding-left:20px}
+@media(max-width:520px){.wirehead,.wireline{grid-template-columns:1fr 28px 1fr;gap:5px}.wirepin{font-size:12px;padding:5px}}
 </style>
 <main>
 <h1>NutriLoop</h1>
@@ -58,7 +76,70 @@ select,input{font:inherit}#foodTable td,#foodTable th{font-size:14px}
   <p class="m">Browse the approximate reference values used by this prototype.</p>
   <div class="wrap"><table id="foodTable"><thead><tr><th>Food</th><th>Lower-oil</th><th>Regular</th></tr></thead><tbody></tbody></table></div>
 </section>
-<section id="station" hidden><h2>1. Leftover category</h2><div class="row" id="cats"></div><h2>2. Weigh the sample</h2><div class="oled" aria-live="polite"><span id="ocat"></span><b id="ow"></b><span id="osrc"></span></div><div id="simbox"><label for="sim">Simulated weight (drag to place a sample)</label><input id="sim" type="range" min="0" max="500" step="1" value="0"></div><div class="row"><button class="p" id="rec">Record reading</button><button id="usb">Connect ESP32 by USB</button></div><p id="msg" aria-live="polite"></p></section><section id="dash" hidden><div id="out"></div><div class="row"><button id="demo">Add sample readings</button><button id="nodemo">Remove sample readings</button><button id="clear">Clear all</button></div></section>
+<section id="station" hidden><h2>1. Leftover category</h2><div class="row" id="cats"></div><h2>2. Weigh the sample</h2><div class="oled" aria-live="polite"><span id="ocat"></span><b id="ow"></b><span id="osrc"></span></div><div id="simbox"><label for="sim">Simulated weight (drag to place a sample)</label><input id="sim" type="range" min="0" max="5000" step="1" value="0"></div><div class="row"><button class="p" id="rec">Record reading</button><button id="usb">Connect ESP32 by USB</button></div><p id="msg" aria-live="polite"></p></section><section id="simulator" hidden>
+  <h2>ESP32 + HX711 demo simulator</h2>
+  <p class="m">A browser-based model for your presentation. Adjust the virtual load, watch the serial output, then record the reading in the dashboard. No physical board is needed for this demo.</p>
+  <div class="model-card">
+    <h3>Virtual wiring</h3>
+    <p class="m">Matches the ESP32 pins in your sketch.</p>
+    <div class="wiremap" role="img" aria-label="ESP32 wired to HX711: GPIO 23 to DT, GPIO 19 to SCK, 3V3 to VCC, and GND to GND">
+      <div class="wirehead"><span>ESP32</span><span></span><span>HX711</span></div>
+      <div class="wireline"><span class="wirepin">GPIO 23</span><span class="wirebar data"></span><span class="wirepin">DT / DOUT</span></div>
+      <div class="wireline"><span class="wirepin">GPIO 19</span><span class="wirebar clock"></span><span class="wirepin">SCK / CLK</span></div>
+      <div class="wireline"><span class="wirepin">3V3</span><span class="wirebar power"></span><span class="wirepin">VCC</span></div>
+      <div class="wireline"><span class="wirepin">GND</span><span class="wirebar ground"></span><span class="wirepin">GND</span></div>
+    </div>
+  </div>
+  <div class="model-grid">
+    <div class="model-card">
+      <h3>Simulated load cell</h3>
+      <label for="modelCategory"><strong>Leftover category</strong></label>
+      <select id="modelCategory" class="model-input"></select>
+      <label for="modelRange"><strong>Load on the platform</strong></label>
+      <input id="modelRange" type="range" min="0" max="5000" step="1" value="180" aria-label="Simulated load in grams">
+      <div class="model-grid" style="grid-template-columns:1fr 110px;align-items:center">
+        <span class="m">Load (grams)</span>
+        <input id="modelNumber" class="model-input" type="number" min="0" max="5000" step="1" value="180" aria-label="Simulated load in grams" style="margin:0">
+      </div>
+      <div class="model-presets" aria-label="Example load presets">
+        <button type="button" data-model-load="0">Empty</button>
+        <button type="button" data-model-load="80">80 g</button>
+        <button type="button" data-model-load="180">180 g</button>
+        <button type="button" data-model-load="320">320 g</button>
+        <button type="button" data-model-load="1000">1 kg</button>
+      </div>
+      <p class="m">Wokwi uses kilograms for its load control: 0.18 kg is about 180 g. The HX711 reference is set to the 5 kg model.</p>
+    </div>
+    <div class="oled model-display" aria-live="polite">
+      <span id="modelCategoryName">Rice and grains</span>
+      <b id="modelWeight">180 g</b>
+      <span id="modelState" class="model-pill">RUNNING · HX711 READY</span>
+      <p id="modelClass" style="margin-top:12px">Status: MODERATE LEFTOVER</p>
+    </div>
+  </div>
+  <div class="row">
+    <button class="p" type="button" id="modelRun">Pause simulation</button>
+    <button type="button" id="modelTare">Tare / set zero</button>
+    <button type="button" id="modelRecord">Record this reading</button>
+    <button type="button" id="modelDashboard">Open dashboard</button>
+    <button type="button" id="modelHardware">Connect a physical ESP32</button>
+  </div>
+  <p id="modelMessage" class="m" aria-live="polite">Simulation ready. Adjust the load to see the reading change.</p>
+  <div class="model-card">
+    <h3>ESP32 Serial Monitor · 115200 baud</h3>
+    <p class="m">The W,<em>category</em>,<em>grams</em> line follows the NutriLoop serial format.</p>
+    <pre id="modelSerial" class="model-serial" role="log" aria-live="polite"></pre>
+  </div>
+  <div class="model-card">
+    <h3>Presentation flow</h3>
+    <ol class="model-steps">
+      <li>Choose a leftover category and set a load, such as 180 g.</li>
+      <li>Show the weight, low/moderate/high status, and serial line.</li>
+      <li>Choose <strong>Record this reading</strong>, then open the dashboard to show totals.</li>
+    </ol>
+  </div>
+</section>
+<section id="dash" hidden><div id="out"></div><div class="row"><button id="demo">Add sample readings</button><button id="nodemo">Remove sample readings</button><button id="clear">Clear all</button></div></section>
 </main>
 <script>
 const MEALS=[
@@ -107,8 +188,30 @@ const MEALS=[
  {n:'Lemon tea',p:14,cat:'Beverages',g:['Tea','Lemon'],a:'Choose less sugar if preferred'},
  {n:'Shunti kashaya',p:15,cat:'Beverages',g:['Ginger herbal drink'],a:'A warm beverage'}
 ];
-const LOG_KEY='nutriloop-calorie-log-v1',$=id=>document.getElementById(id),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};let calorieLog=[];try{const v=JSON.parse(localStorage.getItem(LOG_KEY));if(Array.isArray(v))calorieLog=v.filter(x=>x&&typeof x.name==='string'&&Number.isFinite(x.kcal)&&typeof x.date==='string')}catch(e){}const saveLog=()=>{try{localStorage.setItem(LOG_KEY,JSON.stringify(calorieLog))}catch(e){}};const CATS=['Rice and grains','Roti and bread','Dal and protein','Vegetables','Other'],KEY='nutriloop-v1';let data=[];try{const old=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(old))data=old.filter(r=>CATS[r.c]&&r.g>0)}catch(e){}const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};let cat=0,grams=0,live=false,armed=false;const VIEWS={menu:'Meals',nutrition:'Food calories',station:'Weighing station',dash:'Dashboard'};function show(v){if(!VIEWS[v])v='menu';for(const k in VIEWS){$(k).hidden=k!==v;$('t-'+k).setAttribute('aria-pressed',k===v)}if(v==='dash')dash()}for(const k in VIEWS){const q=el('button',VIEWS[k]);q.id='t-'+k;q.onclick=()=>{history.replaceState(null,'','#'+k);show(k)};$('nav').append(q)}
-CATS.forEach((name,i)=>{const b=el('button',name);b.onclick=()=>setCat(i);$('cats').append(b)});function setCat(i){cat=i;[...$('cats').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));oled()}function oled(){$('ocat').textContent=CATS[cat];$('ow').textContent=grams+' g';$('osrc').textContent=live?'Live from ESP32':'Simulation'}function record(c,g){const m=$('msg');if(!(g>=3&&g<=5000)){m.textContent='Place at least 3 g (up to 5000 g) on the platform, then record.';m.className='warn';return}data.push({c,g,t:Date.now(),s:live?'esp':'sim'});save();m.className='';m.textContent='Recorded '+g+' g of '+CATS[c]+'.'}$('sim').oninput=e=>{if(!live){grams=+e.target.value;oled()}};$('rec').onclick=()=>record(cat,grams);function line(s){const [k,a,b]=s.trim().split(',');const c=+a,g=Math.round(+b);if((k==='W'||k==='REC')&&CATS[c]&&Number.isFinite(g)){grams=Math.max(0,g);setCat(c);if(k==='REC')record(c,g)}}$('usb').onclick=async()=>{const m=$('msg');let port;try{if(!navigator.serial)throw 0;port=await navigator.serial.requestPort();await port.open({baudRate:115200})}catch(e){m.className='warn';m.textContent='USB connection unavailable here. Open the HTML file in desktop Chrome or Edge, close the Arduino Serial Monitor, and try again.';return}live=true;$('usb').disabled=$('rec').disabled=true;$('simbox').hidden=true;m.className='';m.textContent='Connected. Use the buttons on the station to choose a category and record.';oled();try{const rd=port.readable.pipeThrough(new TextDecoderStream()).getReader();let buf='';for(;;){const {value,done}=await rd.read();if(done)break;buf+=value;const l=buf.split('\n');buf=l.pop();l.forEach(line)}}catch(e){}live=false;grams=0;$('usb').disabled=$('rec').disabled=false;$('simbox').hidden=false;$('sim').value=0;m.className='warn';m.textContent='ESP32 disconnected. Back to simulation.';oled()};function dash(){const o=$('out');o.replaceChildren();const n=data.length,tot=data.reduce((s,r)=>s+r.g,0),sample=data.filter(r=>r.s==='demo').length;o.append(el('h2','Leftovers by category'));if(!n){o.append(el('p','No readings yet. Record one at the weighing station, or add sample readings.','card'));return}o.append(el('p',n+' readings · '+tot+' g in total'));if(sample)o.append(el('p','Includes '+sample+' made-up sample readings, for demonstration only.','warn'));const rows=CATS.map((c,i)=>{const r=data.filter(x=>x.c===i),w=r.reduce((s,x)=>s+x.g,0);return{c,n:r.length,w,avg:r.length?Math.round(w/r.length):0}}).filter(r=>r.n).sort((a,b)=>b.w-a.w);const t=el('table'),h=t.insertRow();['Category','Readings','Total (g)','Average (g)'].forEach(x=>h.append(el('th',x)));rows.forEach(r=>{const tr=t.insertRow();[r.c,r.n,r.w,r.avg].forEach(x=>tr.insertCell().textContent=x);const bar=el('div',null,'bar');bar.style.width=(100*r.w/rows[0].w)+'%';tr.cells[0].append(bar)});const w=el('div',null,'wrap');w.append(t);o.append(w,el('h2','What the canteen could review'));const top=rows.find(r=>r.n>=5);o.append(el('p',top?top.c+' has the highest total among categories with at least 5 readings. The canteen could review its portion size, preparation and serving options, and ask for feedback.':'Collect at least 5 readings in a category before suggesting a review.','card'),el('p','Weight alone cannot show why food was left or whether a meal was nutritious. Totals also depend on how often each category was weighed.','m'))}$('demo').onclick=()=>{data=data.filter(r=>r.s!=='demo');[[0,[80,120,65,95,110,70]],[1,[30,45,25,40,35]],[2,[50,40,60]],[3,[70,85,55,90,60]]].forEach(([c,l])=>l.forEach(g=>data.push({c,g,t:Date.now(),s:'demo'})));save();dash()};$('nodemo').onclick=()=>{data=data.filter(r=>r.s!=='demo');save();dash()};$('clear').onclick=()=>{const b=$('clear');if(!armed){armed=true;b.textContent='Tap again to clear all';setTimeout(()=>{armed=false;b.textContent='Clear all'},3000);return}armed=false;b.textContent='Clear all';data=[];save();dash()};const MENU_KCAL={'Idli vada':300,'Idli sambar':180,'Vada sambar':300,'Rice bath':350,'Chow chow bath':500,'Khara bath':280,'Kesari bath':300,'Poori':400,'Plain idli':150,'Dahi vada':250,'Chapathi':120,'Parota':350,'Masala dosa':350,'Set dosa':300,'Plain dosa':250,'Butter masala dosa':430,'Butter plain dosa':350,'Paper masala dosa':400,'Paper plain dosa':300,'Rice sambar':400,'Curd rice':350,'Chapathi channa':400,'Parota channa':550,'Masala puri':300,'Pani puri':250,'Bhel puri':250,'Sev puri':300,'Dahi puri':350,'Samosa masala':450,'Dahi samosa':400,'Bajji':180,'Pakoda':220,'Aloo samosa':250,'Onion samosa':220,'Vada pav':350,'Jamoon':150,'Tea':80,'Coffee':90,'Badam milk':180,'Lemon tea':60,'Shunti kashaya':30};let mc='';MEALS.forEach(m=>{if(m.cat!==mc){mc=m.cat;$('meals').append(el('h3',mc))}const kcal=MENU_KCAL[m.n]||250,btn=el('button',m.n+' · ₹'+m.p+' · ~'+kcal+' kcal');btn.setAttribute('aria-pressed',false);btn.onclick=()=>{[...$('meals').querySelectorAll('button')].forEach(x=>x.setAttribute('aria-pressed',x===btn));const i=$('info');i.replaceChildren(el('strong',m.n+' · ₹'+m.p+' · ~'+kcal+' kcal per serving'));const ul=el('ul');m.g.forEach(g=>ul.append(el('li',g)));const add=el('button','Add this serving to today’s calorie log');add.className='p';add.onclick=()=>addLogEntry({name:m.n+' (canteen serving)',grams:null,kcal,date:$('logDate').value||today(),time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});i.append(ul,el('p','Suggestion: '+m.a),add,el('p','Calories are approximate per typical serving and can vary with portion size and recipe.','m'))};$('meals').append(btn)});
+const LOG_KEY='nutriloop-calorie-log-v1',$=id=>document.getElementById(id),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};let calorieLog=[];try{const v=JSON.parse(localStorage.getItem(LOG_KEY));if(Array.isArray(v))calorieLog=v.filter(x=>x&&typeof x.name==='string'&&Number.isFinite(x.kcal)&&typeof x.date==='string')}catch(e){}const saveLog=()=>{try{localStorage.setItem(LOG_KEY,JSON.stringify(calorieLog))}catch(e){}};const CATS=['Rice and grains','Roti and bread','Dal and protein','Vegetables','Other'],KEY='nutriloop-v1';let data=[];try{const old=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(old))data=old.filter(r=>CATS[r.c]&&r.g>0)}catch(e){}const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};let cat=0,grams=0,live=false,armed=false;const VIEWS={menu:'Meals',nutrition:'Food calories',station:'Weighing station',simulator:'ESP32 demo',dash:'Dashboard'};function show(v){if(!VIEWS[v])v='menu';for(const k in VIEWS){$(k).hidden=k!==v;$('t-'+k).setAttribute('aria-pressed',k===v)}if(v==='dash')dash()}for(const k in VIEWS){const q=el('button',VIEWS[k]);q.id='t-'+k;q.onclick=()=>{history.replaceState(null,'','#'+k);show(k)};$('nav').append(q)}
+CATS.forEach((name,i)=>{const b=el('button',name);b.onclick=()=>setCat(i);$('cats').append(b)});function setCat(i){cat=i;[...$('cats').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));oled()}function oled(){$('ocat').textContent=CATS[cat];$('ow').textContent=grams+' g';$('osrc').textContent=live?'Live from ESP32':'Simulation'}function record(c,g){const m=$('msg');if(!(g>=3&&g<=5000)){m.textContent='Place at least 3 g (up to 5000 g) on the platform, then record.';m.className='warn';return}data.push({c,g,t:Date.now(),s:live?'esp':'sim'});save();m.className='';m.textContent='Recorded '+g+' g of '+CATS[c]+'.'}$('sim').oninput=e=>{if(!live){grams=+e.target.value;oled()}};$('rec').onclick=()=>record(cat,grams);function line(s){const [k,a,b]=s.trim().split(',');const c=+a,g=Math.round(+b);if((k==='W'||k==='REC')&&CATS[c]&&Number.isFinite(g)){grams=Math.max(0,g);setCat(c);if(k==='REC')record(c,g)}}$('usb').onclick=async()=>{const m=$('msg');let port;try{if(!navigator.serial)throw 0;port=await navigator.serial.requestPort();await port.open({baudRate:115200})}catch(e){m.className='warn';m.textContent='USB connection unavailable here. Open the HTML file in desktop Chrome or Edge, close the Arduino Serial Monitor, and try again.';return}live=true;$('usb').disabled=$('rec').disabled=true;$('simbox').hidden=true;m.className='';m.textContent='Connected. Use the buttons on the station to choose a category and record.';oled();try{const rd=port.readable.pipeThrough(new TextDecoderStream()).getReader();let buf='';for(;;){const {value,done}=await rd.read();if(done)break;buf+=value;const l=buf.split('\n');buf=l.pop();l.forEach(line)}}catch(e){}live=false;grams=0;$('usb').disabled=$('rec').disabled=false;$('simbox').hidden=false;$('sim').value=0;m.className='warn';m.textContent='ESP32 disconnected. Back to simulation.';oled()};function dash(){const o=$('out');o.replaceChildren();const n=data.length,tot=data.reduce((s,r)=>s+r.g,0),sample=data.filter(r=>r.s==='demo').length;o.append(el('h2','Leftovers by category'));if(!n){o.append(el('p','No readings yet. Record one at the weighing station, or add sample readings.','card'));return}o.append(el('p',n+' readings · '+tot+' g in total'));if(sample)o.append(el('p','Includes '+sample+' made-up sample readings, for demonstration only.','warn'));const rows=CATS.map((c,i)=>{const r=data.filter(x=>x.c===i),w=r.reduce((s,x)=>s+x.g,0);return{c,n:r.length,w,avg:r.length?Math.round(w/r.length):0}}).filter(r=>r.n).sort((a,b)=>b.w-a.w);const t=el('table'),h=t.insertRow();['Category','Readings','Total (g)','Average (g)'].forEach(x=>h.append(el('th',x)));rows.forEach(r=>{const tr=t.insertRow();[r.c,r.n,r.w,r.avg].forEach(x=>tr.insertCell().textContent=x);const bar=el('div',null,'bar');bar.style.width=(100*r.w/rows[0].w)+'%';tr.cells[0].append(bar)});const w=el('div',null,'wrap');w.append(t);o.append(w,el('h2','What the canteen could review'));const top=rows.find(r=>r.n>=5);o.append(el('p',top?top.c+' has the highest total among categories with at least 5 readings. The canteen could review its portion size, preparation and serving options, and ask for feedback.':'Collect at least 5 readings in a category before suggesting a review.','card'),el('p','Weight alone cannot show why food was left or whether a meal was nutritious. Totals also depend on how often each category was weighed.','m'))}const modelCategory=$('modelCategory'),modelRange=$('modelRange'),modelNumber=$('modelNumber');
+CATS.forEach((name,i)=>{const o=el('option',name);o.value=i;modelCategory.append(o)});
+modelCategory.value='0';
+let modelLoad=180,modelTare=0,modelRunning=true;
+function modelGrams(){return Math.max(0,Math.round(modelLoad-modelTare))}
+function modelStatus(g){return g<100?'LOW LEFTOVER':g<250?'MODERATE LEFTOVER':'HIGH LEFTOVER'}
+function modelLog(s){const p=$('modelSerial');const rows=(p.textContent+'\n'+s).trim().split('\n').slice(-55);p.textContent=rows.join('\n');p.scrollTop=p.scrollHeight}
+function updateModel(emit){const g=modelGrams(),c=Number(modelCategory.value);$('modelCategoryName').textContent=CATS[c];$('modelWeight').textContent=g+' g';$('modelClass').textContent='Status: '+modelStatus(g);$('modelState').textContent=(modelRunning?'RUNNING':'PAUSED')+' · HX711 READY';if(emit&&modelRunning){modelLog('W,'+c+','+g);modelLog('Food Waste Weight: '+g+' grams');modelLog('Status: '+modelStatus(g))}}
+function setModelLoad(v){const g=Math.max(0,Math.min(5000,Math.round(Number(v)||0)));modelLoad=g;modelRange.value=g;modelNumber.value=g;updateModel(false)}
+modelRange.addEventListener('input',()=>setModelLoad(modelRange.value));modelNumber.addEventListener('input',()=>setModelLoad(modelNumber.value));modelCategory.addEventListener('change',()=>updateModel(false));
+document.querySelectorAll('[data-model-load]').forEach(b=>b.onclick=()=>setModelLoad(b.dataset.modelLoad));
+$('modelRun').onclick=()=>{modelRunning=!modelRunning;$('modelRun').textContent=modelRunning?'Pause simulation':'Run simulation';$('modelMessage').textContent=modelRunning?'Simulation running. Serial readings update every second.':'Simulation paused.';updateModel(false);if(modelRunning)modelLog('Simulation resumed.')};
+$('modelTare').onclick=()=>{modelTare=modelLoad;$('modelMessage').textContent='Tare complete. Current platform load is now zero.';modelLog('HX711 tare complete; zero reference set.');updateModel(false)};
+$('modelRecord').onclick=()=>{const before=data.length,c=Number(modelCategory.value),g=modelGrams();record(c,g);if(data.length>before){$('modelMessage').textContent='Recorded '+g+' g of '+CATS[c]+'. Open the dashboard to show the total.';$('modelMessage').className=''}else{$('modelMessage').textContent=$('msg').textContent;$('modelMessage').className='warn'}};
+$('modelDashboard').onclick=()=>{$('t-dash').click()};
+$('modelHardware').onclick=()=>{$('t-station').click()};
+modelLog('NUTRILOOP ESP32 SIMULATION');
+modelLog('ESP32 booted at 115200 baud.');
+modelLog('HX711 ready: DT GPIO23, SCK GPIO19.');
+modelLog('Tare complete. Waiting for load...');
+updateModel(false);
+setInterval(()=>updateModel(true),1000);
+$('demo').onclick=()=>{data=data.filter(r=>r.s!=='demo');[[0,[80,120,65,95,110,70]],[1,[30,45,25,40,35]],[2,[50,40,60]],[3,[70,85,55,90,60]]].forEach(([c,l])=>l.forEach(g=>data.push({c,g,t:Date.now(),s:'demo'})));save();dash()};$('nodemo').onclick=()=>{data=data.filter(r=>r.s!=='demo');save();dash()};$('clear').onclick=()=>{const b=$('clear');if(!armed){armed=true;b.textContent='Tap again to clear all';setTimeout(()=>{armed=false;b.textContent='Clear all'},3000);return}armed=false;b.textContent='Clear all';data=[];save();dash()};const MENU_KCAL={'Idli vada':300,'Idli sambar':180,'Vada sambar':300,'Rice bath':350,'Chow chow bath':500,'Khara bath':280,'Kesari bath':300,'Poori':400,'Plain idli':150,'Dahi vada':250,'Chapathi':120,'Parota':350,'Masala dosa':350,'Set dosa':300,'Plain dosa':250,'Butter masala dosa':430,'Butter plain dosa':350,'Paper masala dosa':400,'Paper plain dosa':300,'Rice sambar':400,'Curd rice':350,'Chapathi channa':400,'Parota channa':550,'Masala puri':300,'Pani puri':250,'Bhel puri':250,'Sev puri':300,'Dahi puri':350,'Samosa masala':450,'Dahi samosa':400,'Bajji':180,'Pakoda':220,'Aloo samosa':250,'Onion samosa':220,'Vada pav':350,'Jamoon':150,'Tea':80,'Coffee':90,'Badam milk':180,'Lemon tea':60,'Shunti kashaya':30};let mc='';MEALS.forEach(m=>{if(m.cat!==mc){mc=m.cat;$('meals').append(el('h3',mc))}const kcal=MENU_KCAL[m.n]||250,btn=el('button',m.n+' · ₹'+m.p+' · ~'+kcal+' kcal');btn.setAttribute('aria-pressed',false);btn.onclick=()=>{[...$('meals').querySelectorAll('button')].forEach(x=>x.setAttribute('aria-pressed',x===btn));const i=$('info');i.replaceChildren(el('strong',m.n+' · ₹'+m.p+' · ~'+kcal+' kcal per serving'));const ul=el('ul');m.g.forEach(g=>ul.append(el('li',g)));const add=el('button','Add this serving to today’s calorie log');add.className='p';add.onclick=()=>addLogEntry({name:m.n+' (canteen serving)',grams:null,kcal,date:$('logDate').value||today(),time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});i.append(ul,el('p','Suggestion: '+m.a),add,el('p','Calories are approximate per typical serving and can vary with portion size and recipe.','m'))};$('meals').append(btn)});
 function today(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}function addLogEntry(x){calorieLog.push({id:Date.now()+Math.random(),...x});saveLog();renderLog()}function renderLog(){const date=$('logDate').value||today(),rows=calorieLog.filter(x=>x.date===date).sort((a,b)=>a.id-b.id),body=$('logTable').querySelector('tbody');body.replaceChildren();let total=0;rows.forEach(x=>{total+=x.kcal;const tr=body.insertRow();[x.time||'—',x.name,x.grams?x.grams+' g':'1 serving',x.kcal+' kcal'].forEach(v=>tr.insertCell().textContent=v);const td=tr.insertCell(),rm=el('button','Remove');rm.onclick=()=>{calorieLog=calorieLog.filter(y=>y.id!==x.id);saveLog();renderLog()};td.append(rm)});$('dayTotal').textContent=total+' kcal recorded for '+date;$('emptyLog').hidden=rows.length>0}
 // Approximate Indian canteen food nutrition database (kcal per 100 g).
 // Values are estimates, not laboratory measurements; actual recipes vary.
@@ -161,4 +264,5 @@ $('addFoodRow').onclick=()=>{addFoodRow();calculateFood()};foodSearch.addEventLi
 
 addFoodRow('Plain dosa',100);populateFoods();calculateFood();renderLog();setCat(0);show(location.hash.slice(1));
 </script>
+
 
